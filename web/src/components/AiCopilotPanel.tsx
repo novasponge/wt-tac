@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BellOff,
+  BellRing,
   Cpu,
   Radio,
   Send,
@@ -33,6 +35,9 @@ export const AiCopilotPanel: React.FC = () => {
   const openMcpModal = useTacStore((s) => s.openMcpModal);
   const live = useTacStore((s) => s.live);
   const addToast = useTacStore((s) => s.addToast);
+  const threatVoice = useTacStore((s) => s.threatVoice);
+  const threatAlerts = useTacStore((s) => s.threatAlerts);
+  const setThreatVoice = useTacStore((s) => s.setThreatVoice);
 
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -289,6 +294,48 @@ export const AiCopilotPanel: React.FC = () => {
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
+        </div>
+
+        {/* Spoken threat alerts (this device only) */}
+        <div
+          className="px-3.5 py-2 border-b shrink-0 text-[11px]"
+          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--panel)' }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-bold">Threat alerts</div>
+              <div className="text-[10px]" style={{ color: 'var(--muted)' }}>
+                Speaks only when a threat appears or goes away
+              </div>
+            </div>
+            <button
+              onClick={() => setThreatVoice(!threatVoice)}
+              role="switch"
+              aria-checked={threatVoice}
+              aria-label="Threat alerts"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer shrink-0"
+              style={{
+                backgroundColor: threatVoice ? 'rgba(57,255,136,0.14)' : 'var(--surface)',
+                borderColor: threatVoice ? 'var(--accent-2)' : 'var(--border)',
+                color: threatVoice ? 'var(--accent-2)' : 'var(--muted)',
+              }}
+            >
+              {threatVoice ? <BellRing className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+              <span>{threatVoice ? 'On' : 'Off'}</span>
+            </button>
+          </div>
+          {threatAlerts.length > 0 && (
+            <ul className="mt-1.5 space-y-0.5 max-h-24 overflow-y-auto">
+              {threatAlerts.slice(0, 8).map((a) => (
+                <li key={`${a.tsMs}-${a.id}`} className="flex gap-2">
+                  <span className="font-mono-tac shrink-0" style={{ color: 'var(--muted)' }}>
+                    {new Date(a.tsMs).toLocaleTimeString([], { hour12: false })}
+                  </span>
+                  <span>{a.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Settings Panel */}

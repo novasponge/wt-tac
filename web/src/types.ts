@@ -1108,6 +1108,18 @@ export interface WSMessage {
   payload: unknown;
 }
 
+export interface ThreatAlert {
+  id: number;
+  kind: 'air_new' | 'air_back' | 'air_lost' | 'sam_new' | 'sam_active' | 'sam_destroyed';
+  text: string;
+  priority: number;
+  bearingDeg?: number;
+  rangeKm?: number;
+  aspect?: string;
+  count?: number;
+  tsMs: number;
+}
+
 export interface ToastItem {
   id: string;
   title: string;

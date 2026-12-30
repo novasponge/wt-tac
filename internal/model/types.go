@@ -856,6 +856,19 @@ type LiveHudEvent struct {
 	Msg       string `json:"msg"`
 }
 
+// ThreatAlert is one short line sent to the UI when a live threat appears or goes away.
+type ThreatAlert struct {
+	ID         int64  `json:"id"`
+	Kind       string `json:"kind"` // air_new | air_back | air_lost | sam_new | sam_active | sam_destroyed
+	Text       string `json:"text"`
+	Priority   int    `json:"priority"` // 0 = most urgent
+	BearingDeg int    `json:"bearingDeg,omitempty"`
+	RangeKm    int    `json:"rangeKm,omitempty"`
+	Aspect     string `json:"aspect,omitempty"` // hot | cold | crossing | "N hot" for a mixed group; aircraft only
+	Count      int    `json:"count,omitempty"`  // contacts covered by this alert
+	TsMs       int64  `json:"tsMs"`
+}
+
 // LiveSamStatus tracks real-time liveness and component attrition for one enemy SAM battery.
 type LiveSamStatus struct {
 	SiteKey         string  `json:"siteKey"`

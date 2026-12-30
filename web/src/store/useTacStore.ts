@@ -17,6 +17,7 @@ import type {
   ReplayControlState,
   ReplayMeta,
   ThemeType,
+  ThreatAlert,
   ToastItem,
   TrendsReport,
   UIState,
@@ -29,6 +30,13 @@ import {
   recommendOrdnanceForCraft,
   resolveGuidedTarget,
 } from '../utils/ordnanceSplash';
+import {
+  loadThreatVoice,
+  onThreatVoiceProblem,
+  saveThreatVoice,
+  speakThreat,
+  stopThreatVoice,
+} from '../utils/threatVoice';
 
 const DEFAULT_UI_STATE: UIState = {
   version: 0,
@@ -158,6 +166,8 @@ interface TacStore {
   appVersion: string;
   launchMode: string;
   aiCopilotOpen: boolean;
+  threatVoice: boolean;
+  threatAlerts: ThreatAlert[];
   deviceSyncMode: 'independent' | 'mirror';
   rulerMode: boolean;
   rulerCoords: { x0: number; z0: number; x1: number; z1: number } | null;
@@ -217,6 +227,7 @@ interface TacStore {
   openMcpModal: (tab?: 'mcp' | 'mobile') => void;
   setUpdateModalOpen: (open: boolean) => void;
   setAiCopilotOpen: (open: boolean) => void;
+  setThreatVoice: (on: boolean) => void;
   setDeviceSyncMode: (mode: 'independent' | 'mirror') => void;
   setRulerMode: (on: boolean) => void;
   setRulerCoords: (coords: { x0: number; z0: number; x1: number; z1: number } | null) => void;
@@ -310,6 +321,8 @@ export const useTacStore = create<TacStore>((set, get) => ({
   appVersion: '1.2.0',
   launchMode: 'web',
   aiCopilotOpen: false,
+  threatVoice: loadThreatVoice(),
+  threatAlerts: [],
   deviceSyncMode: detectDefaultSyncMode(),
   rulerMode: false,
   rulerCoords: null,
@@ -512,6 +525,12 @@ export const useTacStore = create<TacStore>((set, get) => ({
           } else if (msg.type === 'live_update') {
             if (msg.payload && typeof msg.payload === 'object') {
               set({ live: { ...DEFAULT_LIVE_STATE, ...(msg.payload as LiveState) } });
+            }
+          } else if (msg.type === 'threat_alert') {
+            const alert = msg.payload as ThreatAlert;
+            if (alert && typeof alert.text === 'string') {
+              set((s) => ({ threatAlerts: [alert, ...s.threatAlerts].slice(0, 30) }));
+              if (get().threatVoice) speakThreat(alert);
             }
           } else if (msg.type === 'toast') {
             const p = (msg.payload ?? {}) as Partial<ToastItem>;
@@ -1271,6 +1290,14 @@ export const useTacStore = create<TacStore>((set, get) => ({
   setSamBoardOpen: (open: boolean) => set({ samBoardOpen: open }),
 
   setAiCopilotOpen: (open: boolean) => set({ aiCopilotOpen: open }),
+
+  setThreatVoice: (on: boolean) => {
+    set({ threatVoice: on });
+    saveThreatVoice(on);
+    if (on) speakThreat({ text: 'Threat alerts on.', priority: 0 });
+    else stopThreatVoice();
+  },
+
   setUpdateModalOpen: (open: boolean) => set({ updateModalOpen: open }),
 
   fetchUpdateStatus: async () => {
@@ -1361,3 +1388,12 @@ export const useTacStore = create<TacStore>((set, get) => ({
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
   },
 }));
+
+let lastVoiceProblem = '';
+let lastVoiceProblemAt = 0;
+onThreatVoiceProblem((message) => {
+  if (message === lastVoiceProblem && Date.now() - lastVoiceProblemAt < 60000) return;
+  lastVoiceProblem = message;
+  lastVoiceProblemAt = Date.now();
+  useTacStore.getState().addToast({ title: 'Threat alerts', message, level: 'warn' });
+});

@@ -422,7 +422,11 @@ func runServe(assetsDir, cacheDir string, extraDirs []string, bindHost string, p
 	// Start Live 8111 Poller with automatic map/mirror/team switching
 	var lastAutoSig string
 	var lastResumedToastID string
+	threats := live8111.NewThreatTracker()
 	go live.Start(bgCtx, func(st model.LiveState) {
+		for _, alert := range threats.Update(st, time.Now()) {
+			store.Broadcast("threat_alert", alert)
+		}
 		if st.InMatch && st.ResumedSession && st.LogSessionID != "" && st.LogSessionID != lastResumedToastID {
 			lastResumedToastID = st.LogSessionID
 			msg := "Picked up mid-match 8111 session " + st.LogSessionID
@@ -624,7 +628,11 @@ func runMCP(assetsDir, cacheDir string, extraDirs []string, bindHost string, por
 			defer live.Close()
 			mcpSrv := mcp.NewServer(appCtx)
 			handler := server.NewHandler(appCtx, mcpSrv)
+			threats := live8111.NewThreatTracker()
 			go live.Start(bgCtx, func(st model.LiveState) {
+				for _, alert := range threats.Update(st, time.Now()) {
+					store.Broadcast("threat_alert", alert)
+				}
 				store.Broadcast("live_update", st)
 			})
 			watcher := discovery.NewWatcher(extraDirs, cacheDir)
