@@ -10,8 +10,10 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { translate, useLanguage } from '../i18n';
 import { useTacStore } from '../store/useTacStore';
 import type { AIChatMessage, AIConfigPublic, LiveBriefing } from '../types';
+import { threatText } from '../utils/threatText';
 import { InfoTip } from './ui/InfoTip';
 import { CopilotIcon, McpLinkIcon, TacIntelIcon } from './ui/TacIcons';
 
@@ -38,6 +40,7 @@ export const AiCopilotPanel: React.FC = () => {
   const threatVoice = useTacStore((s) => s.threatVoice);
   const threatAlerts = useTacStore((s) => s.threatAlerts);
   const setThreatVoice = useTacStore((s) => s.setThreatVoice);
+  const language = useLanguage();
 
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -83,6 +86,8 @@ export const AiCopilotPanel: React.FC = () => {
       const cleaned = text.replace(/[*`#_]/g, '').slice(0, 600);
       const u = new SpeechSynthesisUtterance(cleaned);
       u.rate = 1.08;
+      // Follow the answer's language, not the page's
+      u.lang = /[\u4e00-\u9fff]/.test(cleaned) ? 'zh-CN' : language === 'zh-CN' ? 'en-US' : language;
       window.speechSynthesis.speak(u);
     } catch {
       // Ignore TTS failures on restricted browsers
@@ -303,9 +308,9 @@ export const AiCopilotPanel: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="font-bold">Threat alerts</div>
+              <div className="font-bold">{translate('Threat alerts')}</div>
               <div className="text-[10px]" style={{ color: 'var(--muted)' }}>
-                Speaks only when a threat appears or goes away
+                {translate('Speaks only when a threat appears or goes away')}
               </div>
             </div>
             <button
@@ -321,7 +326,7 @@ export const AiCopilotPanel: React.FC = () => {
               }}
             >
               {threatVoice ? <BellRing className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
-              <span>{threatVoice ? 'On' : 'Off'}</span>
+              <span>{threatVoice ? translate('On') : translate('Off')}</span>
             </button>
           </div>
           {threatAlerts.length > 0 && (
@@ -331,7 +336,7 @@ export const AiCopilotPanel: React.FC = () => {
                   <span className="font-mono-tac shrink-0" style={{ color: 'var(--muted)' }}>
                     {new Date(a.tsMs).toLocaleTimeString([], { hour12: false })}
                   </span>
-                  <span>{a.text}</span>
+                  <span>{threatText(a.text, language)}</span>
                 </li>
               ))}
             </ul>

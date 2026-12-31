@@ -778,5 +778,8 @@
   "from {distance} km": "à {distance} km",
   "{pilot} detonated {weapon} at {time}. Targets destroyed: {count}.": "{pilot} a fait exploser {weapon} à {time}. Cibles détruites : {count}.",
   "over {grid}": "au-dessus de {grid}",
-  "{distance} km from {site}": "à {distance} km de {site}"
+  "{distance} km from {site}": "à {distance} km de {site}",
+  "Threat alerts": "Alertes de menaces",
+  "Speaks only when a threat appears or goes away": "Parle seulement quand une menace apparaît ou disparaît",
+  "On": "Activé"
 }

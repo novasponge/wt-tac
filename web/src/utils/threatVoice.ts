@@ -1,4 +1,6 @@
+import { useLanguage } from '../i18n';
 import type { ThreatAlert } from '../types';
+import { speechZh, threatText } from './threatText';
 
 const STORAGE_KEY = 'wt_tac_threat_voice';
 const MAX_AGE_MS = 8000; // an older alert is no longer true enough to say
@@ -66,8 +68,11 @@ function pump(): void {
   const synth = window.speechSynthesis;
   // A threat matters more than a long AI answer that is still being read out.
   if (synth.speaking) synth.cancel();
-  const u = new SpeechSynthesisUtterance(toSpeech(item.text));
-  u.lang = 'en-US';
+  const language = useLanguage.getState();
+  const text = threatText(item.text, language);
+  const chinese = text !== item.text;
+  const u = new SpeechSynthesisUtterance(chinese ? speechZh(text) : toSpeech(text));
+  u.lang = chinese ? 'zh-CN' : 'en-US';
   u.rate = 1.1;
   speaking = true;
   let finished = false;

@@ -778,5 +778,8 @@
   "from {distance} km": "с {distance} км",
   "{pilot} detonated {weapon} at {time}. Targets destroyed: {count}.": "{pilot} применил {weapon} в {time}. Уничтожено целей: {count}.",
   "over {grid}": "над {grid}",
-  "{distance} km from {site}": "в {distance} км от {site}"
+  "{distance} km from {site}": "в {distance} км от {site}",
+  "Threat alerts": "Оповещения об угрозах",
+  "Speaks only when a threat appears or goes away": "Говорит, только когда угроза появляется или исчезает",
+  "On": "Вкл"
 }
