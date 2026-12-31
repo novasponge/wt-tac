@@ -39,6 +39,8 @@ type LogConfig struct {
 	Enabled  bool  `json:"enabled"`
 	MaxMB    int   `json:"maxMB"`
 	MaxBytes int64 `json:"maxBytes"`
+	// KeepMatches is how many matches to keep, counting the current one. 0 keeps all that fit in MaxBytes.
+	KeepMatches int `json:"keepMatches,omitempty"`
 }
 
 // RawPollRecord captures the exact raw JSON payloads from one localhost:8111 poll cycle.
@@ -90,11 +92,11 @@ type SysKillCheckpoint struct {
 }
 
 type SpiDwellCheckpoint struct {
-	TargetKey  string `json:"targetKey"`
-	TargetKind string `json:"targetKind"`
-	DistKm     float64 `json:"distKm"`
-	FirstSeenMs int64  `json:"firstSeenMs"`
-	LastSeenMs  int64  `json:"lastSeenMs"`
+	TargetKey   string  `json:"targetKey"`
+	TargetKind  string  `json:"targetKind"`
+	DistKm      float64 `json:"distKm"`
+	FirstSeenMs int64   `json:"firstSeenMs"`
+	LastSeenMs  int64   `json:"lastSeenMs"`
 }
 
 type FriendlyBlipCheckpoint struct {
@@ -183,12 +185,12 @@ type LogStore struct {
 	activeFile     *os.File
 	resumedSession bool
 
-	totalBytes       int64
-	prunedFiles      int64
-	prunedBytes      int64
-	lastPrunedAtMs   int64
-	lastMetaFlushAt  time.Time
-	hasCheckpoint    bool
+	totalBytes      int64
+	prunedFiles     int64
+	prunedBytes     int64
+	lastPrunedAtMs  int64
+	lastMetaFlushAt time.Time
+	hasCheckpoint   bool
 }
 
 // OpenLogStore initializes (or opens) a LogStore at dir.
@@ -231,6 +233,7 @@ func OpenLogStore(dir string, overrideMaxMB int) (*LogStore, error) {
 				s.cfg.MaxBytes = int64(loaded.MaxMB) * 1024 * 1024
 			}
 			s.cfg.Enabled = loaded.Enabled
+			s.cfg.KeepMatches = max(0, loaded.KeepMatches)
 		}
 	} else {
 		// Seed initial config.json (optionally respecting override)
@@ -327,9 +330,30 @@ func (s *LogStore) StartSession(startedAt time.Time, mapID, mapName string, mirr
 	s.activeFile = f
 	_ = s.writeSessionMetaLocked(sessDir, s.activeMeta)
 	s.lastMetaFlushAt = startedAt
+	s.dropOldMatchesLocked()
 	s.totalBytes = s.computeDiskUsageLocked()
 	_ = s.enforceQuotaLocked()
 	return id, nil
+}
+
+// dropOldMatchesLocked removes the oldest matches beyond cfg.KeepMatches, never the active one.
+func (s *LogStore) dropOldMatchesLocked() {
+	if s.cfg.KeepMatches <= 0 {
+		return
+	}
+	entries := s.listSessionDirsLocked()
+	sort.Slice(entries, func(i, j int) bool { return entries[i].meta.StartedAtMs > entries[j].meta.StartedAtMs })
+	kept := 1 // the active match
+	for _, entry := range entries {
+		if entry.id == s.activeID {
+			continue
+		}
+		if kept < s.cfg.KeepMatches {
+			kept++
+			continue
+		}
+		_ = os.RemoveAll(entry.path)
+	}
 }
 
 // ResumeSession re-attaches to an existing session directory after a server restart,

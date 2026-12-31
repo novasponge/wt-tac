@@ -3,6 +3,7 @@ package live8111
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -47,6 +48,49 @@ func TestLogStoreConfigPersistenceAndEdit(t *testing.T) {
 	cfg2 := ls2.Config()
 	if cfg2.Enabled || cfg2.MaxMB != 1200 {
 		t.Fatalf("reloaded config mismatch: %+v", cfg2)
+	}
+}
+
+func TestLogStoreKeepsOnlyTheLastMatches(t *testing.T) {
+	for _, c := range []struct{ keep, want int }{{0, 4}, {1, 1}, {2, 2}} {
+		dir := t.TempDir()
+		cfg := fmt.Sprintf(`{"enabled":true,"maxMB":750,"maxBytes":786432000,"keepMatches":%d}`, c.keep)
+		if err := os.WriteFile(filepath.Join(dir, logConfigFileName), []byte(cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		ls, err := OpenLogStore(dir, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now().Add(-4 * time.Hour)
+		last := ""
+		for i := range 4 {
+			at := start.Add(time.Duration(i) * time.Hour)
+			if last, err = ls.StartSession(at, "city", "City", false, 1, "f_15ex"); err != nil {
+				t.Fatal(err)
+			}
+			if err := ls.AppendRecord(RawPollRecord{Seq: 1, TsMs: at.UnixMilli()}, model.LiveLogSessionMeta{}); err != nil {
+				t.Fatal(err)
+			}
+			// Between matches the finished one is still there to look back at.
+			if err := ls.CloseSession("hangar"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if st := ls.Status(); len(st.Sessions) != c.want || st.Sessions[0].ID != last {
+			t.Fatalf("keep=%d: got %d matches, newest %q, want %d and %q", c.keep, len(st.Sessions), st.Sessions[0].ID, c.want, last)
+		}
+		// Changing another setting must not lose this one.
+		mb := 500
+		if _, err := ls.UpdateConfig(nil, &mb, nil); err != nil {
+			t.Fatal(err)
+		}
+		ls.Close()
+		if again, err := OpenLogStore(dir, 0); err != nil || again.Config().KeepMatches != c.keep {
+			t.Fatalf("keep=%d was not remembered (%v)", c.keep, err)
+		} else {
+			again.Close()
+		}
 	}
 }
 
